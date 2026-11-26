@@ -9,9 +9,10 @@ RED = (200, 40, 50)
 DARK_RED = (140, 25, 35)
 GOLD = (255, 215, 90)
 
-FONT_PATH = os.path.join(
-    os.path.dirname(__file__), "..", "assets", "fonts", "PressStart2P-Regular.ttf"
-)
+BASE_DIR = os.path.dirname(__file__)
+FONT_PATH = os.path.join(BASE_DIR, "..", "assets", "fonts", "PressStart2P-Regular.ttf")
+MUSIC_DIR = os.path.join(BASE_DIR, "..", "assets", "music")
+MUSIC_END = pygame.USEREVENT + 1
 
 
 def load_font(size):
@@ -19,6 +20,27 @@ def load_font(size):
         return pygame.font.Font(FONT_PATH, size)
     except (FileNotFoundError, OSError):
         return pygame.font.Font(None, size + 10)
+
+
+def load_playlist():
+    try:
+        files = sorted(
+            f for f in os.listdir(MUSIC_DIR) if f.endswith((".ogg", ".mp3", ".wav"))
+        )
+    except FileNotFoundError:
+        return []
+    return [os.path.join(MUSIC_DIR, f) for f in files]
+
+
+def play_track(playlist, index):
+    if not playlist:
+        return
+    try:
+        pygame.mixer.music.load(playlist[index])
+        pygame.mixer.music.set_volume(0.4)
+        pygame.mixer.music.play()
+    except pygame.error:
+        print("Could not play", playlist[index])
 
 
 def draw_text(screen, text, font, color, center, shadow=None):
@@ -134,6 +156,11 @@ def draw_how_to_play(screen, heading_font, small_font):
 
 def main():
     pygame.init()
+    pygame.mixer.music.set_endevent(MUSIC_END)
+    playlist = load_playlist()
+    track_index = 0
+    play_track(playlist, track_index)
+
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Santa's Drop")
     clock = pygame.time.Clock()
@@ -153,6 +180,9 @@ def main():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            elif event.type == MUSIC_END and playlist:
+                track_index = (track_index + 1) % len(playlist)
+                play_track(playlist, track_index)
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 state = "menu"
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
