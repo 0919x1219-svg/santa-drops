@@ -8,6 +8,7 @@ WHITE = (255, 255, 255)
 RED = (200, 40, 50)
 DARK_RED = (140, 25, 35)
 GOLD = (255, 215, 90)
+SCROLL_SPEED = 3
 
 BASE_DIR = os.path.dirname(__file__)
 FONT_PATH = os.path.join(BASE_DIR, "..", "assets", "fonts", "PressStart2P-Regular.ttf")
@@ -54,7 +55,7 @@ def draw_text(screen, text, font, color, center, shadow=None):
 def draw_houses(bg):
     ground_y = 480
     pygame.draw.rect(bg, (225, 230, 240), (0, ground_y, WIDTH, HEIGHT - ground_y))
-    for x in range(30, WIDTH, 170):
+    for x in range(25, WIDTH, 160):
         w, h = 110, 70
         base = ground_y
         pygame.draw.rect(bg, (70, 40, 45), (x, base - h, w, h))
