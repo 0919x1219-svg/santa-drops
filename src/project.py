@@ -26,7 +26,7 @@ def load_font(size):
 def load_playlist():
     try:
         files = sorted(
-            f for f in os.listdir(MUSIC_DIR) if f.endswith((".ogg", ".mp3", ".wav"))
+            f for f in os.listdir(MUSIC_DIR) if f.lower().endswith((".ogg", ".mp3", ".wav"))
         )
     except FileNotFoundError:
         return []
@@ -82,6 +82,11 @@ def create_background():
     pygame.draw.circle(bg, (245, 240, 200), (830, 90), 36)
     draw_houses(bg)
     return bg
+
+
+def draw_background(screen, background, scroll_x):
+    screen.blit(background, (-scroll_x, 0))
+    screen.blit(background, (WIDTH - scroll_x, 0))
 
 
 def make_snow(count=90):
@@ -175,6 +180,7 @@ def main():
     snow = make_snow()
     buttons = make_buttons()
 
+    scroll_x = 0
     state = "menu"
     running = True
     while running:
@@ -196,16 +202,16 @@ def main():
                     elif clicked == "Exit":
                         running = False
 
+        if state == "play":
+            scroll_x = (scroll_x + SCROLL_SPEED) % WIDTH
         update_snow(snow)
-        screen.blit(background, (0, 0))
+        draw_background(screen, background, scroll_x)
         draw_snow(screen, snow)
 
         if state == "menu":
             draw_menu(screen, title_font, button_font, buttons)
         elif state == "howto":
             draw_how_to_play(screen, heading_font, small_font)
-        elif state == "play":
-            draw_text(screen, "Coming soon! (ESC)", small_font, WHITE, (WIDTH // 2, HEIGHT // 2))
 
         pygame.display.flip()
         clock.tick(60)
