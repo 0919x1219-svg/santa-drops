@@ -204,6 +204,7 @@ def main():
     buttons = make_buttons()
 
     scroll_x = 0
+    santa_y = 150
     state = "menu"
     running = True
     while running:
@@ -227,9 +228,12 @@ def main():
 
         if state == "play":
             scroll_x = (scroll_x + SCROLL_SPEED) % WIDTH
+            santa_y = move_santa(santa_y, pygame.key.get_pressed())
         update_snow(snow)
         draw_background(screen, background, scroll_x)
         draw_snow(screen, snow)
+        if state == "play":
+            draw_santa(screen, santa_y)
 
         if state == "menu":
             draw_menu(screen, title_font, button_font, buttons)
