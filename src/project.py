@@ -9,6 +9,10 @@ RED = (200, 40, 50)
 DARK_RED = (140, 25, 35)
 GOLD = (255, 215, 90)
 SCROLL_SPEED = 3
+SANTA_X = 180
+SANTA_SPEED = 5
+SANTA_MIN_Y = 40
+SANTA_MAX_Y = 360
 
 BASE_DIR = os.path.dirname(__file__)
 FONT_PATH = os.path.join(BASE_DIR, "..", "assets", "fonts", "PressStart2P-Regular.ttf")
@@ -109,6 +113,27 @@ def update_snow(snow):
 def draw_snow(screen, snow):
     for x, y, _, size in snow:
         pygame.draw.rect(screen, WHITE, (int(x), int(y), size, size))
+
+
+def draw_santa(screen, y):
+    x = SANTA_X
+    pygame.draw.rect(screen, GOLD, (x, y + 44, 90, 6))
+    pygame.draw.rect(screen, GOLD, (x - 8, y + 34, 10, 16))
+    pygame.draw.rect(screen, RED, (x + 6, y + 22, 78, 22))
+    pygame.draw.rect(screen, DARK_RED, (x + 6, y + 36, 78, 8))
+    pygame.draw.rect(screen, RED, (x + 30, y + 4, 24, 18))
+    pygame.draw.rect(screen, (255, 205, 160), (x + 34, y - 10, 16, 14))
+    pygame.draw.rect(screen, WHITE, (x + 34, y - 2, 16, 6))
+    pygame.draw.rect(screen, RED, (x + 32, y - 18, 20, 10))
+    pygame.draw.rect(screen, WHITE, (x + 50, y - 22, 8, 8))
+
+
+def move_santa(y, keys):
+    if keys[pygame.K_UP]:
+        y -= SANTA_SPEED
+    if keys[pygame.K_DOWN]:
+        y += SANTA_SPEED
+    return max(SANTA_MIN_Y, min(SANTA_MAX_Y, y))
 
 
 def make_buttons():
