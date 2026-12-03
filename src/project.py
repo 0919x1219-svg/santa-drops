@@ -53,11 +53,9 @@ def draw_text(screen, text, font, color, center, shadow=None):
 
 
 def draw_houses(bg):
-    ground_y = 480
-    pygame.draw.rect(bg, (225, 230, 240), (0, ground_y, WIDTH, HEIGHT - ground_y))
+    w, h = 110, 70
+    base = HEIGHT + 25
     for x in range(25, WIDTH, 160):
-        w, h = 110, 70
-        base = ground_y
         pygame.draw.rect(bg, (70, 40, 45), (x, base - h, w, h))
         pygame.draw.polygon(
             bg, (235, 240, 250),
