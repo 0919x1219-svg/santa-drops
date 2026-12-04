@@ -16,6 +16,7 @@ SANTA_MAX_Y = 360
 OBSTACLE_SPEED = 6
 SPAWN_INTERVAL = 90
 LIVES_START = 3
+INVULN_FRAMES = 90
 
 BASE_DIR = os.path.dirname(__file__)
 FONT_PATH = os.path.join(BASE_DIR, "..", "assets", "fonts", "PressStart2P-Regular.ttf")
@@ -264,6 +265,7 @@ def main():
     obstacles = []
     spawn_timer = 0
     lives = LIVES_START
+    invuln = 0
     state = "menu"
     running = True
     while running:
@@ -283,6 +285,7 @@ def main():
                         obstacles.clear()
                         spawn_timer = 0
                         lives = LIVES_START
+                        invuln = 0
                     elif clicked == "How to Play":
                         state = "howto"
                     elif clicked == "Exit":
@@ -296,15 +299,19 @@ def main():
                 spawn_obstacle(obstacles)
                 spawn_timer = 0
             update_obstacles(obstacles)
-            if check_hit(santa_y, obstacles):
+            if invuln > 0:
+                invuln -= 1
+            elif check_hit(santa_y, obstacles):
                 lives -= 1
+                invuln = INVULN_FRAMES
 
         update_snow(snow)
         draw_background(screen, background, scroll_x)
         draw_snow(screen, snow)
         if state == "play":
             draw_obstacles(screen, obstacles)
-            draw_santa(screen, santa_y)
+            if invuln == 0 or (invuln // 6) % 2 == 0:
+                draw_santa(screen, santa_y)
             draw_lives(screen, lives)
 
         if state == "menu":
