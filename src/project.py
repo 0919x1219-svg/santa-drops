@@ -15,11 +15,20 @@ SANTA_MIN_Y = 40
 SANTA_MAX_Y = 360
 OBSTACLE_SPEED = 6
 SPAWN_INTERVAL = 90
+LIVES_START = 3
 
 BASE_DIR = os.path.dirname(__file__)
 FONT_PATH = os.path.join(BASE_DIR, "..", "assets", "fonts", "PressStart2P-Regular.ttf")
 MUSIC_DIR = os.path.join(BASE_DIR, "..", "assets", "music")
 MUSIC_END = pygame.USEREVENT + 1
+
+HEART_PIXELS = [
+    "01010",
+    "11111",
+    "11111",
+    "01110",
+    "00100",
+]
 
 
 def load_font(size):
@@ -170,6 +179,19 @@ def check_hit(santa_y, obstacles):
     return False
 
 
+def draw_lives(screen, lives):
+    size = 5
+    for i in range(lives):
+        x0 = 20 + i * 44
+        y0 = 20
+        for row, line in enumerate(HEART_PIXELS):
+            for col, cell in enumerate(line):
+                if cell == "1":
+                    pygame.draw.rect(
+                        screen, RED, (x0 + col * size, y0 + row * size, size, size)
+                    )
+
+
 def make_buttons():
     labels = ["Play", "How to Play", "Exit"]
     buttons = []
@@ -241,6 +263,7 @@ def main():
     santa_y = 150
     obstacles = []
     spawn_timer = 0
+    lives = LIVES_START
     state = "menu"
     running = True
     while running:
@@ -259,6 +282,7 @@ def main():
                         state = "play"
                         obstacles.clear()
                         spawn_timer = 0
+                        lives = LIVES_START
                     elif clicked == "How to Play":
                         state = "howto"
                     elif clicked == "Exit":
@@ -273,7 +297,7 @@ def main():
                 spawn_timer = 0
             update_obstacles(obstacles)
             if check_hit(santa_y, obstacles):
-                print("Hit!")
+                lives -= 1
 
         update_snow(snow)
         draw_background(screen, background, scroll_x)
@@ -281,6 +305,7 @@ def main():
         if state == "play":
             draw_obstacles(screen, obstacles)
             draw_santa(screen, santa_y)
+            draw_lives(screen, lives)
 
         if state == "menu":
             draw_menu(screen, title_font, button_font, buttons)
