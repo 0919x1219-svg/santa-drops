@@ -138,6 +138,10 @@ def move_santa(y, keys):
     return max(SANTA_MIN_Y, min(SANTA_MAX_Y, y))
 
 
+def get_santa_rect(y):
+    return pygame.Rect(SANTA_X, y - 10, 84, 60)
+
+
 def spawn_obstacle(obstacles):
     y = random.randint(SANTA_MIN_Y, SANTA_MAX_Y)
     obstacles.append(pygame.Rect(WIDTH + 20, y, 44, 28))
@@ -155,6 +159,15 @@ def draw_obstacles(screen, obstacles):
         pygame.draw.rect(screen, (95, 95, 115), (rect.x + 10, rect.y - 8, 18, 10))
         pygame.draw.rect(screen, GOLD, (rect.x - 8, rect.y + 10, 8, 6))
         pygame.draw.rect(screen, WHITE, (rect.x + 4, rect.y + 6, 5, 5))
+
+
+def check_hit(santa_y, obstacles):
+    santa_rect = get_santa_rect(santa_y)
+    for rect in obstacles:
+        if santa_rect.colliderect(rect):
+            obstacles.remove(rect)
+            return True
+    return False
 
 
 def make_buttons():
@@ -259,6 +272,9 @@ def main():
                 spawn_obstacle(obstacles)
                 spawn_timer = 0
             update_obstacles(obstacles)
+            if check_hit(santa_y, obstacles):
+                print("Hit!")
+
         update_snow(snow)
         draw_background(screen, background, scroll_x)
         draw_snow(screen, snow)
