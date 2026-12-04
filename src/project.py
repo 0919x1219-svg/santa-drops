@@ -13,6 +13,8 @@ SANTA_X = 180
 SANTA_SPEED = 5
 SANTA_MIN_Y = 40
 SANTA_MAX_Y = 360
+OBSTACLE_SPEED = 6
+SPAWN_INTERVAL = 90
 
 BASE_DIR = os.path.dirname(__file__)
 FONT_PATH = os.path.join(BASE_DIR, "..", "assets", "fonts", "PressStart2P-Regular.ttf")
@@ -136,6 +138,25 @@ def move_santa(y, keys):
     return max(SANTA_MIN_Y, min(SANTA_MAX_Y, y))
 
 
+def spawn_obstacle(obstacles):
+    y = random.randint(SANTA_MIN_Y, SANTA_MAX_Y)
+    obstacles.append(pygame.Rect(WIDTH + 20, y, 44, 28))
+
+
+def update_obstacles(obstacles):
+    for rect in obstacles:
+        rect.x -= OBSTACLE_SPEED
+    obstacles[:] = [rect for rect in obstacles if rect.right > 0]
+
+
+def draw_obstacles(screen, obstacles):
+    for rect in obstacles:
+        pygame.draw.rect(screen, (60, 60, 75), rect)
+        pygame.draw.rect(screen, (95, 95, 115), (rect.x + 10, rect.y - 8, 18, 10))
+        pygame.draw.rect(screen, GOLD, (rect.x - 8, rect.y + 10, 8, 6))
+        pygame.draw.rect(screen, WHITE, (rect.x + 4, rect.y + 6, 5, 5))
+
+
 def make_buttons():
     labels = ["Play", "How to Play", "Exit"]
     buttons = []
@@ -205,6 +226,8 @@ def main():
 
     scroll_x = 0
     santa_y = 150
+    obstacles = []
+    spawn_timer = 0
     state = "menu"
     running = True
     while running:
@@ -221,6 +244,8 @@ def main():
                     clicked = get_clicked_button(buttons, event.pos)
                     if clicked == "Play":
                         state = "play"
+                        obstacles.clear()
+                        spawn_timer = 0
                     elif clicked == "How to Play":
                         state = "howto"
                     elif clicked == "Exit":
@@ -229,10 +254,16 @@ def main():
         if state == "play":
             scroll_x = (scroll_x + SCROLL_SPEED) % WIDTH
             santa_y = move_santa(santa_y, pygame.key.get_pressed())
+            spawn_timer += 1
+            if spawn_timer >= SPAWN_INTERVAL:
+                spawn_obstacle(obstacles)
+                spawn_timer = 0
+            update_obstacles(obstacles)
         update_snow(snow)
         draw_background(screen, background, scroll_x)
         draw_snow(screen, snow)
         if state == "play":
+            draw_obstacles(screen, obstacles)
             draw_santa(screen, santa_y)
 
         if state == "menu":
