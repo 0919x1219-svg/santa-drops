@@ -1,3 +1,4 @@
+import array
 import os
 import random
 import sys
@@ -14,13 +15,10 @@ SANTA_X = 180
 SANTA_SPEED = 5
 SANTA_MIN_Y = 40
 SANTA_MAX_Y = 360
-OBSTACLE_SPEED = 6
-SPAWN_INTERVAL = 90
 LIVES_START = 3
 INVULN_FRAMES = 90
 GRAVITY = 0.4
 PRESENT_SIZE = 18
-PRESENTS_START = 10
 HOUSE_START_X = 65
 HOUSE_GAP = 240
 HOUSE_W = 110
@@ -28,6 +26,12 @@ HOUSE_H = 70
 HOUSE_BASE = HEIGHT + 25
 SCORE_HOUSE = 1
 SCORE_CHIMNEY = 3
+
+LEVELS = [
+    {"presents": 10, "goal": 8, "spawn": 90, "speed": 6},
+    {"presents": 8, "goal": 8, "spawn": 70, "speed": 7},
+    {"presents": 6, "goal": 7, "spawn": 55, "speed": 8},
+]
 
 BASE_DIR = os.path.dirname(__file__)
 FONT_PATH = os.path.join(BASE_DIR, "..", "assets", "fonts", "PressStart2P-Regular.ttf")
@@ -69,6 +73,43 @@ def play_track(playlist, index):
         pygame.mixer.music.play()
     except pygame.error:
         print("Could not play", playlist[index])
+
+
+def make_sound(notes, volume=0.15):
+    init = pygame.mixer.get_init()
+    if not init:
+        return None
+    rate, fmt, channels = init
+    if fmt != -16:
+        return None
+    samples = array.array("h")
+    amp = int(32767 * volume)
+    for freq, ms in notes:
+        count = int(rate * ms / 1000)
+        for i in range(count):
+            fade = 1 - i / count
+            value = amp if (i * freq / rate) % 1 < 0.5 else -amp
+            value = int(value * fade)
+            for _ in range(channels):
+                samples.append(value)
+    return pygame.mixer.Sound(buffer=samples.tobytes())
+
+
+def make_sounds():
+    return {
+        "drop": make_sound([(700, 60), (450, 60)]),
+        "house": make_sound([(260, 90)]),
+        "chimney": make_sound([(660, 70), (880, 70), (1320, 120)]),
+        "hit": make_sound([(160, 120), (110, 200)]),
+        "clear": make_sound([(523, 100), (659, 100), (784, 100), (1047, 250)]),
+        "lose": make_sound([(392, 150), (330, 150), (262, 300)]),
+    }
+
+
+def play_sfx(sounds, name):
+    sound = sounds.get(name)
+    if sound:
+        sound.play()
 
 
 def draw_text(screen, text, font, color, center, shadow=None):
@@ -168,9 +209,9 @@ def spawn_obstacle(obstacles):
     obstacles.append(pygame.Rect(WIDTH + 20, y, 44, 28))
 
 
-def update_obstacles(obstacles):
+def update_obstacles(obstacles, speed):
     for rect in obstacles:
-        rect.x -= OBSTACLE_SPEED
+        rect.x -= speed
     obstacles[:] = [rect for rect in obstacles if rect.right > 0]
 
 
@@ -254,7 +295,7 @@ def draw_effects(screen, effects):
         pygame.draw.rect(screen, color, (int(x), int(y), size, size))
 
 
-def check_present_hits(presents, scroll_x, effects):
+def check_present_hits(presents, scroll_x, effects, sounds):
     chimneys, houses = get_targets(scroll_x)
     remaining = []
     points = 0
@@ -262,9 +303,11 @@ def check_present_hits(presents, scroll_x, effects):
         rect = pygame.Rect(int(present[0]), int(present[1]), PRESENT_SIZE, PRESENT_SIZE)
         if any(rect.colliderect(c) for c in chimneys):
             spawn_burst(effects, rect.center, [GOLD, WHITE], 24)
+            play_sfx(sounds, "chimney")
             points += SCORE_CHIMNEY
         elif any(rect.colliderect(h) for h in houses):
             spawn_burst(effects, rect.center, [GREEN, WHITE], 10)
+            play_sfx(sounds, "house")
             points += SCORE_HOUSE
         else:
             remaining.append(present)
@@ -293,11 +336,17 @@ def draw_presents_left(screen, font, count):
     screen.blit(label, (46, 63))
 
 
-def draw_score(screen, font, score):
-    shadow = font.render(f"Score: {score}", True, (0, 0, 0))
+def draw_score(screen, font, score, goal):
+    color = GOLD if score >= goal else WHITE
+    text = f"Score: {score}/{goal}"
+    shadow = font.render(text, True, (0, 0, 0))
     screen.blit(shadow, shadow.get_rect(topright=(WIDTH - 17, 23)))
-    surface = font.render(f"Score: {score}", True, WHITE)
+    surface = font.render(text, True, color)
     screen.blit(surface, surface.get_rect(topright=(WIDTH - 20, 20)))
+
+
+def draw_level(screen, font, level):
+    draw_text(screen, f"Level {level + 1}", font, WHITE, (WIDTH // 2, 30), shadow=(0, 0, 0))
 
 
 def make_buttons(labels, top_y):
@@ -345,15 +394,16 @@ def draw_how_to_play(screen, heading_font, small_font):
         "Avoid birds, power lines, planes",
         "Drop presents into chimneys",
         "Presents are limited, use them wisely",
+        "Reach the goal score to clear each level",
         "Press ESC to go back",
     ]
     for i, line in enumerate(lines):
-        draw_text(screen, line, small_font, WHITE, (WIDTH // 2, 170 + i * 46))
+        draw_text(screen, line, small_font, WHITE, (WIDTH // 2, 165 + i * 42))
 
 
-def draw_game_over(screen, title_font, button_font, buttons, score, title):
+def draw_end_screen(screen, title_font, button_font, buttons, title, color, shadow, score):
     draw_panel(screen)
-    draw_text(screen, title, title_font, RED, (WIDTH // 2, 170), shadow=WHITE)
+    draw_text(screen, title, title_font, color, (WIDTH // 2, 170), shadow=shadow)
     draw_text(screen, f"Score: {score}", button_font, GOLD, (WIDTH // 2, 235))
     draw_buttons(screen, button_font, buttons)
 
@@ -364,6 +414,7 @@ def main():
     playlist = load_playlist()
     track_index = 0
     play_track(playlist, track_index)
+    sounds = make_sounds()
 
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Santa's Drop")
@@ -378,6 +429,7 @@ def main():
     snow = make_snow()
     menu_buttons = make_buttons(["Play", "How to Play", "Exit"], 255)
     over_buttons = make_buttons(["Play Again", "Main Menu"], 320)
+    clear_buttons = make_buttons(["Next Level", "Main Menu"], 320)
 
     scroll_x = 0
     santa_y = 150
@@ -386,9 +438,13 @@ def main():
     effects = []
     spawn_timer = 0
     lives = LIVES_START
-    presents_left = PRESENTS_START
     invuln = 0
-    score = 0
+    level = 0
+    cfg = LEVELS[level]
+    presents_left = cfg["presents"]
+    level_score = 0
+    total_score = 0
+    new_level = False
     end_title = "GAME OVER"
     state = "menu"
     running = True
@@ -405,60 +461,84 @@ def main():
                 if state == "play" and presents_left > 0:
                     drop_present(presents, santa_y)
                     presents_left -= 1
+                    play_sfx(sounds, "drop")
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if state == "menu":
                     clicked = get_clicked_button(menu_buttons, event.pos)
                     if clicked == "Play":
                         state = "play"
-                        obstacles.clear()
-                        presents.clear()
-                        effects.clear()
-                        spawn_timer = 0
+                        level = 0
                         lives = LIVES_START
-                        presents_left = PRESENTS_START
-                        invuln = 0
-                        score = 0
+                        total_score = 0
+                        new_level = True
                     elif clicked == "How to Play":
                         state = "howto"
                     elif clicked == "Exit":
                         running = False
-                elif state == "gameover":
+                elif state in ("gameover", "win"):
                     clicked = get_clicked_button(over_buttons, event.pos)
                     if clicked == "Play Again":
                         state = "play"
-                        obstacles.clear()
-                        presents.clear()
-                        effects.clear()
-                        spawn_timer = 0
+                        level = 0
                         lives = LIVES_START
-                        presents_left = PRESENTS_START
-                        invuln = 0
-                        score = 0
+                        total_score = 0
+                        new_level = True
                     elif clicked == "Main Menu":
                         state = "menu"
+                elif state == "levelclear":
+                    clicked = get_clicked_button(clear_buttons, event.pos)
+                    if clicked == "Next Level":
+                        state = "play"
+                        level += 1
+                        new_level = True
+                    elif clicked == "Main Menu":
+                        state = "menu"
+
+        if new_level:
+            cfg = LEVELS[level]
+            obstacles.clear()
+            presents.clear()
+            effects.clear()
+            spawn_timer = 0
+            presents_left = cfg["presents"]
+            level_score = 0
+            invuln = 0
+            new_level = False
 
         if state == "play":
             scroll_x = (scroll_x + SCROLL_SPEED) % WIDTH
             santa_y = move_santa(santa_y, pygame.key.get_pressed())
             spawn_timer += 1
-            if spawn_timer >= SPAWN_INTERVAL:
+            if spawn_timer >= cfg["spawn"]:
                 spawn_obstacle(obstacles)
                 spawn_timer = 0
-            update_obstacles(obstacles)
+            update_obstacles(obstacles, cfg["speed"])
             update_presents(presents)
-            score += check_present_hits(presents, scroll_x, effects)
+            level_score += check_present_hits(presents, scroll_x, effects, sounds)
             update_effects(effects)
             if invuln > 0:
                 invuln -= 1
             elif check_hit(santa_y, obstacles):
                 lives -= 1
                 invuln = INVULN_FRAMES
+                play_sfx(sounds, "hit")
                 if lives <= 0:
+                    total_score += level_score
                     end_title = "GAME OVER"
                     state = "gameover"
+                    play_sfx(sounds, "lose")
             if state == "play" and presents_left == 0 and not presents:
-                end_title = "NO PRESENTS"
-                state = "gameover"
+                total_score += level_score
+                if level_score >= cfg["goal"]:
+                    play_sfx(sounds, "clear")
+                    if level == len(LEVELS) - 1:
+                        state = "win"
+                    else:
+                        state = "levelclear"
+                else:
+                    end_title = "NO PRESENTS"
+                    state = "gameover"
+                    play_sfx(sounds, "lose")
 
         update_snow(snow)
         draw_background(screen, background, scroll_x)
@@ -471,14 +551,28 @@ def main():
                 draw_santa(screen, santa_y)
             draw_lives(screen, lives)
             draw_presents_left(screen, small_font, presents_left)
-            draw_score(screen, small_font, score)
+            draw_score(screen, small_font, level_score, cfg["goal"])
+            draw_level(screen, small_font, level)
 
         if state == "menu":
             draw_menu(screen, title_font, button_font, menu_buttons)
         elif state == "howto":
             draw_how_to_play(screen, heading_font, small_font)
         elif state == "gameover":
-            draw_game_over(screen, title_font, button_font, over_buttons, score, end_title)
+            draw_end_screen(
+                screen, title_font, button_font, over_buttons,
+                end_title, RED, WHITE, total_score,
+            )
+        elif state == "levelclear":
+            draw_end_screen(
+                screen, title_font, button_font, clear_buttons,
+                "LEVEL CLEAR", GOLD, DARK_RED, total_score,
+            )
+        elif state == "win":
+            draw_end_screen(
+                screen, title_font, button_font, over_buttons,
+                "YOU WIN", GOLD, DARK_RED, total_score,
+            )
 
         pygame.display.flip()
         clock.tick(60)
