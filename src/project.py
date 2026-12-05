@@ -20,6 +20,11 @@ LIVES_START = 3
 INVULN_FRAMES = 90
 GRAVITY = 0.4
 PRESENT_SIZE = 18
+HOUSE_START_X = 65
+HOUSE_GAP = 240
+HOUSE_W = 110
+HOUSE_H = 70
+HOUSE_BASE = HEIGHT + 25
 
 BASE_DIR = os.path.dirname(__file__)
 FONT_PATH = os.path.join(BASE_DIR, "..", "assets", "fonts", "PressStart2P-Regular.ttf")
@@ -72,9 +77,9 @@ def draw_text(screen, text, font, color, center, shadow=None):
 
 
 def draw_houses(bg):
-    w, h = 110, 70
-    base = HEIGHT + 25
-    for x in range(65, WIDTH, 240):
+    w, h = HOUSE_W, HOUSE_H
+    base = HOUSE_BASE
+    for x in range(HOUSE_START_X, WIDTH, HOUSE_GAP):
         pygame.draw.rect(bg, (70, 40, 45), (x, base - h, w, h))
         pygame.draw.polygon(
             bg, (235, 240, 250),
@@ -204,6 +209,62 @@ def draw_presents(screen, presents):
         pygame.draw.rect(screen, GOLD, (x, y + PRESENT_SIZE // 2 - 2, PRESENT_SIZE, 4))
 
 
+def get_targets(scroll_x):
+    chimneys = []
+    houses = []
+    for offset in (-scroll_x, WIDTH - scroll_x):
+        for x in range(HOUSE_START_X, WIDTH, HOUSE_GAP):
+            sx = x + offset
+            chimneys.append(
+                pygame.Rect(sx + HOUSE_W - 38, HOUSE_BASE - HOUSE_H - 46, 22, 36)
+            )
+            houses.append(
+                pygame.Rect(sx, HOUSE_BASE - HOUSE_H - 10, HOUSE_W, HOUSE_H + 10)
+            )
+    return chimneys, houses
+
+
+def spawn_burst(effects, pos, colors, count):
+    for _ in range(count):
+        effects.append([
+            pos[0],
+            pos[1],
+            random.uniform(-3, 3) - SCROLL_SPEED,
+            random.uniform(-5, -1),
+            30,
+            random.choice(colors),
+        ])
+
+
+def update_effects(effects):
+    for p in effects:
+        p[0] += p[2]
+        p[1] += p[3]
+        p[3] += 0.25
+        p[4] -= 1
+    effects[:] = [p for p in effects if p[4] > 0]
+
+
+def draw_effects(screen, effects):
+    for x, y, _, _, life, color in effects:
+        size = 5 if life > 15 else 3
+        pygame.draw.rect(screen, color, (int(x), int(y), size, size))
+
+
+def check_present_hits(presents, scroll_x, effects):
+    chimneys, houses = get_targets(scroll_x)
+    remaining = []
+    for present in presents:
+        rect = pygame.Rect(int(present[0]), int(present[1]), PRESENT_SIZE, PRESENT_SIZE)
+        if any(rect.colliderect(c) for c in chimneys):
+            spawn_burst(effects, rect.center, [GOLD, WHITE], 24)
+        elif any(rect.colliderect(h) for h in houses):
+            spawn_burst(effects, rect.center, [GREEN, WHITE], 10)
+        else:
+            remaining.append(present)
+    presents[:] = remaining
+
+
 def draw_lives(screen, lives):
     size = 5
     for i in range(lives):
@@ -298,6 +359,7 @@ def main():
     santa_y = 150
     obstacles = []
     presents = []
+    effects = []
     spawn_timer = 0
     lives = LIVES_START
     invuln = 0
@@ -322,6 +384,7 @@ def main():
                         state = "play"
                         obstacles.clear()
                         presents.clear()
+                        effects.clear()
                         spawn_timer = 0
                         lives = LIVES_START
                         invuln = 0
@@ -335,6 +398,7 @@ def main():
                         state = "play"
                         obstacles.clear()
                         presents.clear()
+                        effects.clear()
                         spawn_timer = 0
                         lives = LIVES_START
                         invuln = 0
@@ -350,6 +414,8 @@ def main():
                 spawn_timer = 0
             update_obstacles(obstacles)
             update_presents(presents)
+            check_present_hits(presents, scroll_x, effects)
+            update_effects(effects)
             if invuln > 0:
                 invuln -= 1
             elif check_hit(santa_y, obstacles):
@@ -364,6 +430,7 @@ def main():
         if state == "play":
             draw_obstacles(screen, obstacles)
             draw_presents(screen, presents)
+            draw_effects(screen, effects)
             if invuln == 0 or (invuln // 6) % 2 == 0:
                 draw_santa(screen, santa_y)
             draw_lives(screen, lives)
