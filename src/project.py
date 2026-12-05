@@ -118,6 +118,11 @@ def play_sfx(sounds, name):
         sound.play()
 
 
+def toggle_fullscreen(fullscreen):
+    pygame.display.toggle_fullscreen()
+    return not fullscreen
+
+
 def draw_text(screen, text, font, color, center, shadow=None):
     if shadow:
         shadow_surface = font.render(text, True, shadow)
@@ -444,7 +449,7 @@ def draw_how_to_play(screen, heading_font, small_font):
         "Drop presents into chimneys",
         "Presents are limited, use them wisely",
         "Reach the goal score to clear each level",
-        "Press ESC to go back",
+        "F: fullscreen, ESC: back or windowed",
     ]
     for i, line in enumerate(lines):
         draw_text(screen, line, small_font, WHITE, (WIDTH // 2, 165 + i * 42))
@@ -465,9 +470,10 @@ def main():
     play_track(playlist, track_index)
     sounds = make_sounds()
 
-    screen = pygame.display.set_mode((WIDTH, HEIGHT))
+    screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.SCALED)
     pygame.display.set_caption("Santa's Drop")
     clock = pygame.time.Clock()
+    fullscreen = False
 
     title_font = load_font(48)
     heading_font = load_font(32)
@@ -504,8 +510,13 @@ def main():
             elif event.type == MUSIC_END and playlist:
                 track_index = (track_index + 1) % len(playlist)
                 play_track(playlist, track_index)
+            elif event.type == pygame.KEYDOWN and event.key in (pygame.K_f, pygame.K_F11):
+                fullscreen = toggle_fullscreen(fullscreen)
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                state = "menu"
+                if fullscreen:
+                    fullscreen = toggle_fullscreen(fullscreen)
+                else:
+                    state = "menu"
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
                 if state == "play" and presents_left > 0:
                     drop_present(presents, santa_y)
