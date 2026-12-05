@@ -27,10 +27,16 @@ HOUSE_BASE = HEIGHT + 25
 SCORE_HOUSE = 1
 SCORE_CHIMNEY = 3
 
+OBSTACLE_TYPES = {
+    "bird": {"size": (44, 28), "bonus": 0},
+    "plane": {"size": (96, 30), "bonus": 3},
+    "wire": {"size": (240, 8), "bonus": -2},
+}
+
 LEVELS = [
-    {"presents": 10, "goal": 8, "spawn": 90, "speed": 6},
-    {"presents": 8, "goal": 10, "spawn": 70, "speed": 7},
-    {"presents": 6, "goal": 12, "spawn": 55, "speed": 8},
+    {"presents": 10, "goal": 8, "spawn": 90, "speed": 6, "kinds": ["bird"]},
+    {"presents": 8, "goal": 10, "spawn": 70, "speed": 7, "kinds": ["bird", "plane"]},
+    {"presents": 6, "goal": 12, "spawn": 55, "speed": 8, "kinds": ["bird", "plane", "wire"]},
 ]
 
 BASE_DIR = os.path.dirname(__file__)
@@ -204,30 +210,69 @@ def get_santa_rect(y):
     return pygame.Rect(SANTA_X, y - 10, 84, 60)
 
 
-def spawn_obstacle(obstacles):
+def spawn_obstacle(obstacles, kinds):
+    kind = random.choice(kinds)
+    info = OBSTACLE_TYPES[kind]
+    w, h = info["size"]
     y = random.randint(SANTA_MIN_Y, SANTA_MAX_Y)
-    obstacles.append(pygame.Rect(WIDTH + 20, y, 44, 28))
+    obstacles.append({
+        "kind": kind,
+        "rect": pygame.Rect(WIDTH + 20, y, w, h),
+        "bonus": info["bonus"],
+    })
 
 
 def update_obstacles(obstacles, speed):
-    for rect in obstacles:
-        rect.x -= speed
-    obstacles[:] = [rect for rect in obstacles if rect.right > 0]
+    for obstacle in obstacles:
+        obstacle["rect"].x -= speed + obstacle["bonus"]
+    obstacles[:] = [o for o in obstacles if o["rect"].right > 0]
+
+
+def draw_bird(screen, rect):
+    pygame.draw.rect(screen, (60, 60, 75), rect)
+    pygame.draw.rect(screen, (95, 95, 115), (rect.x + 10, rect.y - 8, 18, 10))
+    pygame.draw.rect(screen, GOLD, (rect.x - 8, rect.y + 10, 8, 6))
+    pygame.draw.rect(screen, WHITE, (rect.x + 4, rect.y + 6, 5, 5))
+
+
+def draw_plane(screen, rect):
+    body = (205, 210, 225)
+    wing = (150, 155, 175)
+    pygame.draw.rect(screen, body, rect)
+    pygame.draw.rect(screen, body, (rect.x - 8, rect.y + 6, 8, 18))
+    pygame.draw.rect(screen, wing, (rect.x + 34, rect.y - 10, 22, 12))
+    pygame.draw.rect(screen, wing, (rect.x + 34, rect.bottom - 2, 22, 12))
+    pygame.draw.rect(screen, wing, (rect.right - 16, rect.y - 12, 12, 14))
+    for i in range(4):
+        pygame.draw.rect(screen, (90, 130, 190), (rect.x + 10 + i * 12, rect.y + 8, 6, 6))
+    pygame.draw.rect(screen, RED, (rect.right - 6, rect.y + 10, 6, 6))
+
+
+def draw_wire(screen, rect):
+    pole = (110, 110, 125)
+    pygame.draw.rect(screen, (175, 175, 190), rect)
+    pygame.draw.rect(screen, pole, (rect.x, rect.y - 12, 8, rect.h + 24))
+    pygame.draw.rect(screen, pole, (rect.right - 8, rect.y - 12, 8, rect.h + 24))
+    for x in range(rect.x + 40, rect.right - 30, 50):
+        pygame.draw.rect(screen, RED, (x, rect.y - 4, 6, rect.h + 8))
 
 
 def draw_obstacles(screen, obstacles):
-    for rect in obstacles:
-        pygame.draw.rect(screen, (60, 60, 75), rect)
-        pygame.draw.rect(screen, (95, 95, 115), (rect.x + 10, rect.y - 8, 18, 10))
-        pygame.draw.rect(screen, GOLD, (rect.x - 8, rect.y + 10, 8, 6))
-        pygame.draw.rect(screen, WHITE, (rect.x + 4, rect.y + 6, 5, 5))
+    for obstacle in obstacles:
+        rect = obstacle["rect"]
+        if obstacle["kind"] == "bird":
+            draw_bird(screen, rect)
+        elif obstacle["kind"] == "plane":
+            draw_plane(screen, rect)
+        elif obstacle["kind"] == "wire":
+            draw_wire(screen, rect)
 
 
 def check_hit(santa_y, obstacles):
     santa_rect = get_santa_rect(santa_y)
-    for rect in obstacles:
-        if santa_rect.colliderect(rect):
-            obstacles.remove(rect)
+    for obstacle in obstacles:
+        if santa_rect.colliderect(obstacle["rect"]):
+            obstacles.remove(obstacle)
             return True
     return False
 
@@ -395,7 +440,7 @@ def draw_how_to_play(screen, heading_font, small_font):
     lines = [
         "Up / Down arrows: move Santa",
         "Space bar: drop a present",
-        "Avoid birds, power lines, planes",
+        "Avoid birds, planes, and wires",
         "Drop presents into chimneys",
         "Presents are limited, use them wisely",
         "Reach the goal score to clear each level",
@@ -514,7 +559,7 @@ def main():
             santa_y = move_santa(santa_y, pygame.key.get_pressed())
             spawn_timer += 1
             if spawn_timer >= cfg["spawn"]:
-                spawn_obstacle(obstacles)
+                spawn_obstacle(obstacles, cfg["kinds"])
                 spawn_timer = 0
             update_obstacles(obstacles, cfg["speed"])
             update_presents(presents)
