@@ -29,8 +29,8 @@ SCORE_CHIMNEY = 3
 
 LEVELS = [
     {"presents": 10, "goal": 8, "spawn": 90, "speed": 6},
-    {"presents": 8, "goal": 8, "spawn": 70, "speed": 7},
-    {"presents": 6, "goal": 7, "spawn": 55, "speed": 8},
+    {"presents": 8, "goal": 10, "spawn": 70, "speed": 7},
+    {"presents": 6, "goal": 12, "spawn": 55, "speed": 8},
 ]
 
 BASE_DIR = os.path.dirname(__file__)
@@ -336,13 +336,17 @@ def draw_presents_left(screen, font, count):
     screen.blit(label, (46, 63))
 
 
-def draw_score(screen, font, score, goal):
-    color = GOLD if score >= goal else WHITE
-    text = f"Score: {score}/{goal}"
-    shadow = font.render(text, True, (0, 0, 0))
-    screen.blit(shadow, shadow.get_rect(topright=(WIDTH - 17, 23)))
-    surface = font.render(text, True, color)
-    screen.blit(surface, surface.get_rect(topright=(WIDTH - 20, 20)))
+def draw_score(screen, font, score, level_score, goal):
+    goal_color = GOLD if level_score >= goal else WHITE
+    lines = [
+        (f"Score: {score}", WHITE),
+        (f"Goal: {level_score}/{goal}", goal_color),
+    ]
+    for i, (text, color) in enumerate(lines):
+        shadow = font.render(text, True, (0, 0, 0))
+        screen.blit(shadow, shadow.get_rect(topright=(WIDTH - 17, 23 + i * 28)))
+        surface = font.render(text, True, color)
+        screen.blit(surface, surface.get_rect(topright=(WIDTH - 20, 20 + i * 28)))
 
 
 def draw_level(screen, font, level):
@@ -551,7 +555,7 @@ def main():
                 draw_santa(screen, santa_y)
             draw_lives(screen, lives)
             draw_presents_left(screen, small_font, presents_left)
-            draw_score(screen, small_font, level_score, cfg["goal"])
+            draw_score(screen, small_font, total_score + level_score, level_score, cfg["goal"])
             draw_level(screen, small_font, level)
 
         if state == "menu":
