@@ -8,6 +8,7 @@ WHITE = (255, 255, 255)
 RED = (200, 40, 50)
 DARK_RED = (140, 25, 35)
 GOLD = (255, 215, 90)
+GREEN = (60, 170, 90)
 SCROLL_SPEED = 3
 SANTA_X = 180
 SANTA_SPEED = 5
@@ -17,6 +18,8 @@ OBSTACLE_SPEED = 6
 SPAWN_INTERVAL = 90
 LIVES_START = 3
 INVULN_FRAMES = 90
+GRAVITY = 0.4
+PRESENT_SIZE = 18
 
 BASE_DIR = os.path.dirname(__file__)
 FONT_PATH = os.path.join(BASE_DIR, "..", "assets", "fonts", "PressStart2P-Regular.ttf")
@@ -180,6 +183,27 @@ def check_hit(santa_y, obstacles):
     return False
 
 
+def drop_present(presents, santa_y):
+    x = SANTA_X + 36
+    y = santa_y + 52
+    presents.append([x, y, 0.0])
+
+
+def update_presents(presents):
+    for present in presents:
+        present[2] += GRAVITY
+        present[1] += present[2]
+    presents[:] = [p for p in presents if p[1] < HEIGHT]
+
+
+def draw_presents(screen, presents):
+    for x, y, _ in presents:
+        x, y = int(x), int(y)
+        pygame.draw.rect(screen, GREEN, (x, y, PRESENT_SIZE, PRESENT_SIZE))
+        pygame.draw.rect(screen, GOLD, (x + PRESENT_SIZE // 2 - 2, y, 4, PRESENT_SIZE))
+        pygame.draw.rect(screen, GOLD, (x, y + PRESENT_SIZE // 2 - 2, PRESENT_SIZE, 4))
+
+
 def draw_lives(screen, lives):
     size = 5
     for i in range(lives):
@@ -273,6 +297,7 @@ def main():
     scroll_x = 0
     santa_y = 150
     obstacles = []
+    presents = []
     spawn_timer = 0
     lives = LIVES_START
     invuln = 0
@@ -287,12 +312,16 @@ def main():
                 play_track(playlist, track_index)
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 state = "menu"
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
+                if state == "play":
+                    drop_present(presents, santa_y)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if state == "menu":
                     clicked = get_clicked_button(menu_buttons, event.pos)
                     if clicked == "Play":
                         state = "play"
                         obstacles.clear()
+                        presents.clear()
                         spawn_timer = 0
                         lives = LIVES_START
                         invuln = 0
@@ -305,6 +334,7 @@ def main():
                     if clicked == "Play Again":
                         state = "play"
                         obstacles.clear()
+                        presents.clear()
                         spawn_timer = 0
                         lives = LIVES_START
                         invuln = 0
@@ -319,6 +349,7 @@ def main():
                 spawn_obstacle(obstacles)
                 spawn_timer = 0
             update_obstacles(obstacles)
+            update_presents(presents)
             if invuln > 0:
                 invuln -= 1
             elif check_hit(santa_y, obstacles):
@@ -332,6 +363,7 @@ def main():
         draw_snow(screen, snow)
         if state == "play":
             draw_obstacles(screen, obstacles)
+            draw_presents(screen, presents)
             if invuln == 0 or (invuln // 6) % 2 == 0:
                 draw_santa(screen, santa_y)
             draw_lives(screen, lives)
