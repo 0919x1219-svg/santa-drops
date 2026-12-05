@@ -304,6 +304,8 @@ def main():
             elif check_hit(santa_y, obstacles):
                 lives -= 1
                 invuln = INVULN_FRAMES
+            if lives <= 0:
+                state = "menu"
 
         update_snow(snow)
         draw_background(screen, background, scroll_x)
