@@ -20,6 +20,7 @@ LIVES_START = 3
 INVULN_FRAMES = 90
 GRAVITY = 0.4
 PRESENT_SIZE = 18
+PRESENTS_START = 10
 HOUSE_START_X = 65
 HOUSE_GAP = 240
 HOUSE_W = 110
@@ -284,6 +285,14 @@ def draw_lives(screen, lives):
                     )
 
 
+def draw_presents_left(screen, font, count):
+    pygame.draw.rect(screen, GREEN, (20, 62, 16, 16))
+    pygame.draw.rect(screen, GOLD, (26, 62, 4, 16))
+    pygame.draw.rect(screen, GOLD, (20, 68, 16, 4))
+    label = font.render(f"x {count}", True, WHITE)
+    screen.blit(label, (46, 63))
+
+
 def draw_score(screen, font, score):
     shadow = font.render(f"Score: {score}", True, (0, 0, 0))
     screen.blit(shadow, shadow.get_rect(topright=(WIDTH - 17, 23)))
@@ -335,15 +344,16 @@ def draw_how_to_play(screen, heading_font, small_font):
         "Space bar: drop a present",
         "Avoid birds, power lines, planes",
         "Drop presents into chimneys",
+        "Presents are limited, use them wisely",
         "Press ESC to go back",
     ]
     for i, line in enumerate(lines):
-        draw_text(screen, line, small_font, WHITE, (WIDTH // 2, 180 + i * 50))
+        draw_text(screen, line, small_font, WHITE, (WIDTH // 2, 170 + i * 46))
 
 
-def draw_game_over(screen, title_font, button_font, buttons, score):
+def draw_game_over(screen, title_font, button_font, buttons, score, title):
     draw_panel(screen)
-    draw_text(screen, "GAME OVER", title_font, RED, (WIDTH // 2, 170), shadow=WHITE)
+    draw_text(screen, title, title_font, RED, (WIDTH // 2, 170), shadow=WHITE)
     draw_text(screen, f"Score: {score}", button_font, GOLD, (WIDTH // 2, 235))
     draw_buttons(screen, button_font, buttons)
 
@@ -376,8 +386,10 @@ def main():
     effects = []
     spawn_timer = 0
     lives = LIVES_START
+    presents_left = PRESENTS_START
     invuln = 0
     score = 0
+    end_title = "GAME OVER"
     state = "menu"
     running = True
     while running:
@@ -390,8 +402,9 @@ def main():
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 state = "menu"
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
-                if state == "play":
+                if state == "play" and presents_left > 0:
                     drop_present(presents, santa_y)
+                    presents_left -= 1
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if state == "menu":
                     clicked = get_clicked_button(menu_buttons, event.pos)
@@ -402,6 +415,7 @@ def main():
                         effects.clear()
                         spawn_timer = 0
                         lives = LIVES_START
+                        presents_left = PRESENTS_START
                         invuln = 0
                         score = 0
                     elif clicked == "How to Play":
@@ -417,6 +431,7 @@ def main():
                         effects.clear()
                         spawn_timer = 0
                         lives = LIVES_START
+                        presents_left = PRESENTS_START
                         invuln = 0
                         score = 0
                     elif clicked == "Main Menu":
@@ -439,7 +454,11 @@ def main():
                 lives -= 1
                 invuln = INVULN_FRAMES
                 if lives <= 0:
+                    end_title = "GAME OVER"
                     state = "gameover"
+            if state == "play" and presents_left == 0 and not presents:
+                end_title = "NO PRESENTS"
+                state = "gameover"
 
         update_snow(snow)
         draw_background(screen, background, scroll_x)
@@ -451,6 +470,7 @@ def main():
             if invuln == 0 or (invuln // 6) % 2 == 0:
                 draw_santa(screen, santa_y)
             draw_lives(screen, lives)
+            draw_presents_left(screen, small_font, presents_left)
             draw_score(screen, small_font, score)
 
         if state == "menu":
@@ -458,7 +478,7 @@ def main():
         elif state == "howto":
             draw_how_to_play(screen, heading_font, small_font)
         elif state == "gameover":
-            draw_game_over(screen, title_font, button_font, over_buttons, score)
+            draw_game_over(screen, title_font, button_font, over_buttons, score, end_title)
 
         pygame.display.flip()
         clock.tick(60)
