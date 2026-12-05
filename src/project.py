@@ -26,6 +26,7 @@ HOUSE_H = 70
 HOUSE_BASE = HEIGHT + 25
 SCORE_HOUSE = 1
 SCORE_CHIMNEY = 3
+MUSIC_VOLUME = 0.03
 
 OBSTACLE_TYPES = {
     "bird": {"size": (44, 28), "bonus": 0},
@@ -75,13 +76,13 @@ def play_track(playlist, index):
         return
     try:
         pygame.mixer.music.load(playlist[index])
-        pygame.mixer.music.set_volume(0.4)
+        pygame.mixer.music.set_volume(MUSIC_VOLUME)
         pygame.mixer.music.play()
     except pygame.error:
         print("Could not play", playlist[index])
 
 
-def make_sound(notes, volume=0.15):
+def make_sound(notes, volume=0.05):
     init = pygame.mixer.get_init()
     if not init:
         return None
