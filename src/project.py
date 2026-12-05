@@ -193,12 +193,11 @@ def draw_lives(screen, lives):
                     )
 
 
-def make_buttons():
-    labels = ["Play", "How to Play", "Exit"]
+def make_buttons(labels, top_y):
     buttons = []
     for i, label in enumerate(labels):
         rect = pygame.Rect(0, 0, 360, 56)
-        rect.center = (WIDTH // 2, 255 + i * 76)
+        rect.center = (WIDTH // 2, top_y + i * 76)
         buttons.append((label, rect))
     return buttons
 
@@ -210,14 +209,18 @@ def get_clicked_button(buttons, pos):
     return None
 
 
-def draw_menu(screen, title_font, button_font, buttons):
-    draw_text(screen, "Santa's Drop", title_font, WHITE, (WIDTH // 2, 110), shadow=RED)
+def draw_buttons(screen, button_font, buttons):
     mouse_pos = pygame.mouse.get_pos()
     for label, rect in buttons:
         color = RED if rect.collidepoint(mouse_pos) else DARK_RED
         pygame.draw.rect(screen, color, rect, border_radius=8)
         pygame.draw.rect(screen, WHITE, rect, width=3, border_radius=8)
         draw_text(screen, label, button_font, WHITE, rect.center)
+
+
+def draw_menu(screen, title_font, button_font, buttons):
+    draw_text(screen, "Santa's Drop", title_font, WHITE, (WIDTH // 2, 110), shadow=RED)
+    draw_buttons(screen, button_font, buttons)
 
 
 def draw_panel(screen):
@@ -240,6 +243,12 @@ def draw_how_to_play(screen, heading_font, small_font):
         draw_text(screen, line, small_font, WHITE, (WIDTH // 2, 180 + i * 50))
 
 
+def draw_game_over(screen, title_font, button_font, buttons):
+    draw_panel(screen)
+    draw_text(screen, "GAME OVER", title_font, RED, (WIDTH // 2, 180), shadow=WHITE)
+    draw_buttons(screen, button_font, buttons)
+
+
 def main():
     pygame.init()
     pygame.mixer.music.set_endevent(MUSIC_END)
@@ -258,7 +267,8 @@ def main():
 
     background = create_background()
     snow = make_snow()
-    buttons = make_buttons()
+    menu_buttons = make_buttons(["Play", "How to Play", "Exit"], 255)
+    over_buttons = make_buttons(["Play Again", "Main Menu"], 300)
 
     scroll_x = 0
     santa_y = 150
@@ -279,7 +289,7 @@ def main():
                 state = "menu"
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if state == "menu":
-                    clicked = get_clicked_button(buttons, event.pos)
+                    clicked = get_clicked_button(menu_buttons, event.pos)
                     if clicked == "Play":
                         state = "play"
                         obstacles.clear()
@@ -290,6 +300,16 @@ def main():
                         state = "howto"
                     elif clicked == "Exit":
                         running = False
+                elif state == "gameover":
+                    clicked = get_clicked_button(over_buttons, event.pos)
+                    if clicked == "Play Again":
+                        state = "play"
+                        obstacles.clear()
+                        spawn_timer = 0
+                        lives = LIVES_START
+                        invuln = 0
+                    elif clicked == "Main Menu":
+                        state = "menu"
 
         if state == "play":
             scroll_x = (scroll_x + SCROLL_SPEED) % WIDTH
@@ -304,8 +324,8 @@ def main():
             elif check_hit(santa_y, obstacles):
                 lives -= 1
                 invuln = INVULN_FRAMES
-            if lives <= 0:
-                state = "menu"
+                if lives <= 0:
+                    state = "gameover"
 
         update_snow(snow)
         draw_background(screen, background, scroll_x)
@@ -317,9 +337,11 @@ def main():
             draw_lives(screen, lives)
 
         if state == "menu":
-            draw_menu(screen, title_font, button_font, buttons)
+            draw_menu(screen, title_font, button_font, menu_buttons)
         elif state == "howto":
             draw_how_to_play(screen, heading_font, small_font)
+        elif state == "gameover":
+            draw_game_over(screen, title_font, button_font, over_buttons)
 
         pygame.display.flip()
         clock.tick(60)
