@@ -25,6 +25,8 @@ HOUSE_GAP = 240
 HOUSE_W = 110
 HOUSE_H = 70
 HOUSE_BASE = HEIGHT + 25
+SCORE_HOUSE = 1
+SCORE_CHIMNEY = 3
 
 BASE_DIR = os.path.dirname(__file__)
 FONT_PATH = os.path.join(BASE_DIR, "..", "assets", "fonts", "PressStart2P-Regular.ttf")
@@ -254,15 +256,19 @@ def draw_effects(screen, effects):
 def check_present_hits(presents, scroll_x, effects):
     chimneys, houses = get_targets(scroll_x)
     remaining = []
+    points = 0
     for present in presents:
         rect = pygame.Rect(int(present[0]), int(present[1]), PRESENT_SIZE, PRESENT_SIZE)
         if any(rect.colliderect(c) for c in chimneys):
             spawn_burst(effects, rect.center, [GOLD, WHITE], 24)
+            points += SCORE_CHIMNEY
         elif any(rect.colliderect(h) for h in houses):
             spawn_burst(effects, rect.center, [GREEN, WHITE], 10)
+            points += SCORE_HOUSE
         else:
             remaining.append(present)
     presents[:] = remaining
+    return points
 
 
 def draw_lives(screen, lives):
@@ -276,6 +282,13 @@ def draw_lives(screen, lives):
                     pygame.draw.rect(
                         screen, RED, (x0 + col * size, y0 + row * size, size, size)
                     )
+
+
+def draw_score(screen, font, score):
+    shadow = font.render(f"Score: {score}", True, (0, 0, 0))
+    screen.blit(shadow, shadow.get_rect(topright=(WIDTH - 17, 23)))
+    surface = font.render(f"Score: {score}", True, WHITE)
+    screen.blit(surface, surface.get_rect(topright=(WIDTH - 20, 20)))
 
 
 def make_buttons(labels, top_y):
@@ -328,9 +341,10 @@ def draw_how_to_play(screen, heading_font, small_font):
         draw_text(screen, line, small_font, WHITE, (WIDTH // 2, 180 + i * 50))
 
 
-def draw_game_over(screen, title_font, button_font, buttons):
+def draw_game_over(screen, title_font, button_font, buttons, score):
     draw_panel(screen)
-    draw_text(screen, "GAME OVER", title_font, RED, (WIDTH // 2, 180), shadow=WHITE)
+    draw_text(screen, "GAME OVER", title_font, RED, (WIDTH // 2, 170), shadow=WHITE)
+    draw_text(screen, f"Score: {score}", button_font, GOLD, (WIDTH // 2, 235))
     draw_buttons(screen, button_font, buttons)
 
 
@@ -353,7 +367,7 @@ def main():
     background = create_background()
     snow = make_snow()
     menu_buttons = make_buttons(["Play", "How to Play", "Exit"], 255)
-    over_buttons = make_buttons(["Play Again", "Main Menu"], 300)
+    over_buttons = make_buttons(["Play Again", "Main Menu"], 320)
 
     scroll_x = 0
     santa_y = 150
@@ -363,6 +377,7 @@ def main():
     spawn_timer = 0
     lives = LIVES_START
     invuln = 0
+    score = 0
     state = "menu"
     running = True
     while running:
@@ -388,6 +403,7 @@ def main():
                         spawn_timer = 0
                         lives = LIVES_START
                         invuln = 0
+                        score = 0
                     elif clicked == "How to Play":
                         state = "howto"
                     elif clicked == "Exit":
@@ -402,6 +418,7 @@ def main():
                         spawn_timer = 0
                         lives = LIVES_START
                         invuln = 0
+                        score = 0
                     elif clicked == "Main Menu":
                         state = "menu"
 
@@ -414,7 +431,7 @@ def main():
                 spawn_timer = 0
             update_obstacles(obstacles)
             update_presents(presents)
-            check_present_hits(presents, scroll_x, effects)
+            score += check_present_hits(presents, scroll_x, effects)
             update_effects(effects)
             if invuln > 0:
                 invuln -= 1
@@ -434,13 +451,14 @@ def main():
             if invuln == 0 or (invuln // 6) % 2 == 0:
                 draw_santa(screen, santa_y)
             draw_lives(screen, lives)
+            draw_score(screen, small_font, score)
 
         if state == "menu":
             draw_menu(screen, title_font, button_font, menu_buttons)
         elif state == "howto":
             draw_how_to_play(screen, heading_font, small_font)
         elif state == "gameover":
-            draw_game_over(screen, title_font, button_font, over_buttons)
+            draw_game_over(screen, title_font, button_font, over_buttons, score)
 
         pygame.display.flip()
         clock.tick(60)
